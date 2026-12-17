@@ -2,7 +2,7 @@
 
 This is my submission for the React.js intern assignment. It is a card checkout page that talks to a fake payment gateway, so you can go through the whole payment flow without a real bank: fill in the form, pay, see success or failure, retry, and look back at past transactions.
 
-Live link: _add your Vercel link here_
+Live link: [https://paymentgatewaytask.vercel.app/]
 
 ## Tech stack
 
@@ -19,7 +19,7 @@ You need Node.js 20 or newer and npm.
 1. Clone the repo and go into the folder:
 
    ```bash
-   git clone https://github.com/<your-username>/payment-gateway-ui.git
+   git clone https://github.com/harshit-kushwaha45/paymentgatewaytask
    cd payment-gateway-ui
    ```
 
