@@ -1,6 +1,7 @@
 import { CheckoutPanel } from './components/CheckoutPanel';
 import { LockIcon } from './components/icons';
 import { Notice } from './components/Notice';
+import { ThemeToggle } from './components/ThemeToggle';
 import { TransactionHistory } from './components/TransactionHistory';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { usePaymentStore } from './store/paymentStore';
@@ -35,6 +36,7 @@ export default function App() {
               <LockIcon width={16} height={16} />
               Secure checkout
             </span>
+            <ThemeToggle />
           </div>
         </div>
       </header>
