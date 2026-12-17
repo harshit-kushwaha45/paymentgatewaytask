@@ -61,9 +61,6 @@ export default function App() {
         <TransactionHistory />
       </main>
 
-      <footer className="px-6 pt-5 pb-7 text-center text-[0.8125rem] text-muted">
-        <p>Test mode. Payments are simulated and no real card is charged.</p>
-      </footer>
     </div>
   );
 }
