@@ -1,0 +1,145 @@
+# Payment Gateway UI
+
+This is my submission for the React.js intern assignment. It is a card checkout page that talks to a fake payment gateway, so you can go through the whole payment flow without a real bank: fill in the form, pay, see success or failure, retry, and look back at past transactions.
+
+Live link: _add your Vercel link here_
+
+## Tech stack
+
+- React 19 with TypeScript (strict mode, no `any`)
+- Vite for the dev server and build
+- Tailwind CSS v4 for styling, with light and dark themes
+- Zustand for state, with its `persist` middleware for localStorage
+- Vitest for unit tests
+
+## Running it locally
+
+You need Node.js 20 or newer and npm.
+
+1. Clone the repo and go into the folder:
+
+   ```bash
+   git clone https://github.com/<your-username>/payment-gateway-ui.git
+   cd payment-gateway-ui
+   ```
+
+2. Install the packages:
+
+   ```bash
+   npm install
+   ```
+
+3. Start the dev server and open http://localhost:5173 in your browser:
+
+   ```bash
+   npm run dev
+   ```
+
+4. Optional: run the tests, or build and preview the production version:
+
+   ```bash
+   npm test
+   npm run build
+   npm run preview
+   ```
+
+There are no environment variables or API keys. Everything runs in the browser.
+
+## What the app does
+
+- **Card form with live validation.** The card number is spaced every 4 digits (4-6-5 for Amex) and the brand is detected from the first digits. Each field says exactly what is wrong, for example "Visa numbers have 16 digits. You have entered 8, 8 more to go". Expired cards are rejected, and the CVV needs 3 digits, or 4 for Amex.
+- **Amount and currency.** You can pay in INR or USD, with up to 2 decimals and a minimum and maximum for each currency.
+- **Card preview.** A card on screen updates as you type and flips over when you reach the CVV. Amex stays on the front, since its code is printed there.
+- **Payment states.** Idle, Processing, Success, Failed and Timeout, each with its own screen.
+- **Retries.** A failed or timed out payment can be retried up to 3 times. The screen shows "Attempt X of 3".
+- **History.** Every transaction is saved and listed, with filters by status and a search box. Clicking a row opens its details, including each attempt.
+- **Light and dark mode.** A toggle in the header. It follows your system setting until you pick one.
+
+## Test cards
+
+The gateway picks a random result, so these cards let you see a specific screen on demand. Any future expiry date, any name and any CVV will work.
+
+| Card number           | What happens               |
+| --------------------- | -------------------------- |
+| `4242 4242 4242 4242` | Random result (Visa)       |
+| `5555 5555 5555 4444` | Random result (Mastercard) |
+| `3782 822463 10005`   | Random result (Amex)       |
+| `4000 0000 0000 0002` | Always declined            |
+| `4000 0000 0000 9995` | Always insufficient funds  |
+| `4000 0000 0000 7775` | Always times out           |
+
+To test the offline case, set the Network tab in DevTools to Offline and try to pay.
+
+I don't run a Luhn check, so any number with a Visa, Mastercard or Amex prefix and the right length is accepted. This keeps testing simple.
+
+## Project structure
+
+```
+src/
+  components/   UI only: the form, inputs, card preview, result screens, history, dialogs
+  hooks/        usePaymentForm (field state and formatting), usePaymentFlow (pay, retry, abort),
+                useOnlineStatus, useElapsed, useNow
+  services/     mockGateway.ts (the fake bank) and paymentService.ts (timeout and error handling)
+  store/        paymentStore.ts (payment status, active payment, history) and themeStore.ts
+  types/        payment.ts with the shared types
+  utils/        validation, card and expiry helpers, currency formatting, storage helpers
+  styles/       index.css with the Tailwind setup and the light and dark colour tokens
+```
+
+I tried to keep components free of logic. Validation, formatting and the API call live in `utils`, `hooks` and `services`, and components only render and pass events along. Tests sit next to the files they test.
+
+## How a payment works
+
+1. When you press Pay, the store creates a transaction ID with `crypto.randomUUID()`, adds a "Processing" entry to the history and switches the screen to Processing.
+2. `paymentService.ts` calls the mock gateway with an AbortController signal and starts a 6 second timer.
+3. The gateway waits about 2 seconds, then answers with success (60%) or a decline with a reason (25%). The other 15% of the time it takes 8 seconds, so the 6 second timer aborts it first and you see the Timeout screen.
+4. The service turns every result into one of five clear outcomes: success, declined, network error, timeout or cancelled. Raw errors never reach the UI.
+5. The store updates the same history entry, records the attempt, and the result screen takes focus.
+6. If you retry, the same transaction ID is sent again. After the third attempt no more retries are allowed.
+
+## Why I made these choices
+
+**Zustand instead of Redux Toolkit.** The shared state is small: the current status, the active payment and the history. Zustand handles that in one store file without a provider, and `persist` takes care of localStorage. Components read only the slice they need, so the history doesn't re-render while you type. For a bigger app with many features I would consider Redux Toolkit.
+
+**Form values stay in `useState`.** They change on every keystroke and only the form uses them. The store gets a copy only when a payment starts, because a retry needs it.
+
+**Same transaction ID on retry.** A real gateway uses this kind of ID as an idempotency key, so a retry can't charge the customer twice. That is also why the amount and currency are locked during retries. Sending the same ID with a different amount is what a real gateway would reject. You can still change the card details.
+
+**Separate messages for decline, network error and timeout.** They mean different things to a customer. A decline means the bank said no, a network error means nothing was sent, and a timeout means we don't know the result yet.
+
+**Tailwind with CSS variables.** Colours are defined once as CSS variables, with a light set and a dark set, and mapped into Tailwind. So a class like `bg-surface` works in both themes without writing `dark:` everywhere. A small script in `index.html` applies the saved theme before React loads, so dark mode doesn't flash white.
+
+**No card data in storage.** History saves only the card brand, last 4 digits, name and amount. The full number, expiry and CVV only live in memory during the payment.
+
+## Edge cases I handled
+
+- **Double clicks on Pay.** The button is disabled and the store ignores a second start while a payment is processing.
+- **Slow payments.** After 3.5 seconds the Processing screen says it's taking longer than usual, and the browser warns you if you try to close the tab.
+- **Offline.** A banner appears, Pay and Retry are disabled, and losing the connection in the middle of a payment fails straight away as a network error.
+- **Tab closed mid-payment.** On the next load that entry is marked as timed out instead of staying "Processing" forever.
+- **Broken localStorage.** Saved data is checked when it loads and bad entries are dropped. If saving fails, a warning shows instead of the app crashing.
+- **Typing in the middle of the card number.** The cursor stays in place when the spaces are added.
+- **Expiry.** The slash is added for you, backspace works across it, and invalid months, past dates and years too far ahead are caught.
+- **Older browsers or plain HTTP.** `crypto.randomUUID` only works on secure pages, so there is a fallback.
+- **Unexpected crashes.** An error boundary shows a message and a reload button.
+
+## Accessibility
+
+- Every input has a visible label. Errors are linked with `aria-describedby` and invalid fields set `aria-invalid`.
+- Errors show when you leave a field, or while typing once the field looks complete, so you aren't warned on the first key.
+- After a payment finishes, focus moves to the result heading. Going back to the form focuses the card number.
+- Transaction details and the clear history confirm use a native `<dialog>`, so focus stays inside and returns to where it was.
+- Status changes are announced with `role="status"`, and animations are turned off if you prefer reduced motion.
+- I checked the layout at 375px and 1280px in both themes.
+
+## Assumptions
+
+- There is no real backend. The gateway runs in the frontend, which the brief allows.
+- A network error counts as an attempt, since for the user it was one.
+- History keeps the latest 50 transactions in this browser.
+
+## What I would add with more time
+
+- A small backend with the same contract, so the "one transaction ID" rule is enforced on the server.
+- Playwright end-to-end tests for the full pay and retry flow, including keyboard-only use.
+- Syncing history between open tabs using the `storage` event.
